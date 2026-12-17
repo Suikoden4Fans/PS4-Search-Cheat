@@ -1,0 +1,54 @@
+name: Build cheat_search.prx
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Get this plugin
+        uses: actions/checkout@v4
+        with:
+          path: cheat_search
+
+      - name: Get the GoldHEN plugin project (shared files)
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins
+          path: plugins
+          fetch-depth: 0
+
+      - name: Get the GoldHEN plugin SDK
+        uses: actions/checkout@v4
+        with:
+          repository: GoldHEN/GoldHEN_Plugins_SDK
+          path: SDK
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm lld
+          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+          echo "GOLDHEN_SDK=$GITHUB_WORKSPACE/SDK" >> "$GITHUB_ENV"
+
+      - name: Download the OpenOrbis toolchain
+        run: curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
+
+      - name: Build the SDK library
+        run: make -C SDK PRINTF=1 DEBUGFLAGS=1
+
+      - name: Build the plugin
+        run: |
+          cp -r cheat_search plugins/plugin_src/cheat_search
+          make -C plugins/plugin_src/cheat_search DEBUG=0 PRINTF=1
+
+      - name: Save the plugin file
+        uses: actions/upload-artifact@v4
+        with:
+          name: cheat_search_prx
+          path: plugins/bin/plugins/prx_final/cheat_search.prx
+          if-no-files-found: error
